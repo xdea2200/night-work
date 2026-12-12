@@ -111,6 +111,20 @@ textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:
 .tlist .ti{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f1eee8;font-size:14px}
 .tlist .ti span{flex:1}
 .tlist .ti button{border:0;background:#fdecec;color:#b91c1c;border-radius:8px;width:34px;height:30px}
+.hbtns{display:flex;gap:8px;align-items:center}
+.wpill{border:0;height:42px;min-width:42px;padding:0 12px;border-radius:12px;font-size:15px;font-weight:700;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;gap:5px}
+.wpill.y{background:#f59e0b}
+.wpill.r{background:#dc2626}
+.wpill.pulse{animation:pulse .5s}
+@keyframes pulse{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+.wpop{position:fixed;z-index:35;right:10px;top:calc(70px + env(safe-area-inset-top));width:min(330px,calc(100vw - 20px));max-height:55vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:12px 14px;display:none;font-size:14px;line-height:1.55}
+.wpop.open{display:block}
+.wpop .hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:6px}
+.wpop .hd button{border:0;background:#f1eee8;border-radius:8px;padding:4px 10px;font-size:13px}
+.wpop .it{padding:6px 0;border-bottom:1px solid #f1eee8}
+.wpop .it:last-child{border:0}
+.wpop .e{color:#b91c1c}
+.wpop .ok{color:#16a34a}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#1f2a2a;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;transition:.2s;z-index:60;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%)}
 </style>
@@ -118,7 +132,7 @@ textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:
 <body>
 <header class="top">
   <div><h1>晚班工作安排</h1><p id="srcInfo">上傳班表 → 選日期 → 複製到 LINE</p></div>
-  <button class="icon" id="btnSettings" aria-label="設定">⚙︎</button>
+  <div class="hbtns"><button class="wpill" id="btnWarn" aria-label="提醒">✓</button><button class="icon" id="btnSettings" aria-label="設定">⚙︎</button></div>
 </header>
 
 <main>
@@ -142,7 +156,6 @@ textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:
   <section class="card">
     <div class="row between"><h2>③ 今晚人力<span id="wcount"></span></h2><button class="ghost sm" id="btnAuto">↻ 重新自動安排</button></div>
     <div class="savedbar" id="savedbar"><span>💾 已記住這天的修改</span><button id="btnRestore">恢復自動安排</button></div>
-    <div id="warn" class="warn"></div>
     <div id="people"></div>
   </section>
 
@@ -150,7 +163,6 @@ textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:
     <div class="row between"><h2>④ 訊息</h2>
       <div class="toggles"><button class="chip" id="tgHeader">標題</button><button class="chip" id="tgNote">今日事項</button></div>
     </div>
-    <div class="warn" id="warn2"></div>
     <div class="tpls" id="tpls"></div>
     <textarea id="out" spellcheck="false"></textarea>
     <p class="hint">點上面的常用句會插入到游標位置。文字直接改也會自動記住；調整 ③ 的選項會重新產生文字。</p>
@@ -196,6 +208,7 @@ textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="wpop" id="wpop"></div>
 
 <script>
 /* ====================== 基本資料 ====================== */
@@ -440,7 +453,7 @@ function renderSrc(){
   const b=$('#srcBadge');
   b.textContent=S.data.sample?'12月範例（請核對）':`${S.data.year}/${S.data.month} · ${S.data.staff.length}人`;
   b.className='badge'+(S.data.sample?' sample':'');
-  $('#srcInfo').textContent=`${S.data.year}年${S.data.month}月班表 · ${S.data.source||''}`;
+  {const dt=new Date(S.data.year,S.data.month-1,S.day);$('#srcInfo').textContent=`${S.data.month}/${S.day}（${WD[dt.getDay()]}）${weekOf(S.day)?'· '+weekOf(S.day):''} · ${S.data.sample?'12月範例':S.data.source||''}`;}
 }
 function renderDays(){
   const box=$('#days');const keepX=box.scrollLeft;box.innerHTML='';
@@ -484,7 +497,7 @@ function renderPeople(){
 function _renderPeople(){
   const p=S.plan,box=$('#people');
   const ev=eveningOf(S.day);
-  if(!ev.length){box.innerHTML='<div class="empty">這天沒有晚班人員</div>';['#warn','#warn2'].forEach(id=>$(id).style.display='none');$('#wcount').innerHTML='';return;}
+  if(!ev.length){box.innerHTML='<div class="empty">這天沒有晚班人員</div>';$('#wcount').innerHTML='';renderWarnPill([]);return;}
   const cand=ev.filter(x=>x.sh.full);
   let h=`<div class="person me"><div class="ph"><b>寫訊息的人（${S.settings.me}）</b></div>
     <select id="writer" style="width:100%">${cand.map(x=>`<option ${x.st.name===p.writer?'selected':''}>${x.st.name}</option>`).join('')}<option value="" ${!p.writer?'selected':''}>（不列入訊息）</option></select>`;
@@ -538,11 +551,25 @@ function dayLevel(d){
 }
 function renderWarn(){
   const ws=warnings(S.plan).sort((a,b)=>b.lv-a.lv);
-  const html=ws.map(w=>`<div class="${w.lv>1?'e':''}">${w.lv>1?'⛔':'⚠️'} ${w.t}</div>`).join('');
-  ['#warn','#warn2'].forEach(id=>{const el=$(id);el.style.display=ws.length?'block':'none';el.innerHTML=html;});
+  renderWarnPill(ws);
   const top=ws.length?Math.max(...ws.map(w=>w.lv)):0;
   $('#wcount').innerHTML=ws.length?`<span class="wcount ${top>1?'err':''}">${ws.length}</span>`:'';
 }
+let lastWarnSig='';
+function renderWarnPill(ws){
+  const top=ws.length?Math.max(...ws.map(w=>w.lv)):0,b=$('#btnWarn');
+  b.className='wpill'+(top>1?' r':top===1?' y':'');
+  b.innerHTML=ws.length?`${top>1?'⛔':'⚠️'} ${ws.length}`:'✓';
+  const sig=ws.map(w=>w.t).join('|');
+  if(sig!==lastWarnSig&&ws.length){b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse');}
+  lastWarnSig=sig;
+  const dt=new Date(S.data.year,S.data.month-1,S.day);
+  $('#wpop').innerHTML=`<div class="hd"><span>${S.data.month}/${S.day}（${WD[dt.getDay()]}）提醒</span><button id="wpopClose">關閉</button></div>`+
+    (ws.length?ws.map(w=>`<div class="it ${w.lv>1?'e':''}">${w.lv>1?'⛔':'⚠️'} ${w.t}</div>`).join(''):'<div class="it ok">✅ 今晚安排沒有問題</div>');
+}
+$('#btnWarn').onclick=e=>{e.stopPropagation();$('#wpop').classList.toggle('open')};
+document.addEventListener('click',e=>{const pop=$('#wpop');if(!pop.classList.contains('open'))return;
+  if(e.target.id==='wpopClose'||!e.target.closest('#wpop'))pop.classList.remove('open');});
 function renderOut(){$('#out').value=S.manualText??buildText(S.plan)}
 function renderTpls(){
   $('#tpls').innerHTML=S.settings.tpls.map((t,i)=>`<button class="tpl" data-i="${i}">${t.replace(/</g,'&lt;')}</button>`).join('')+'<button class="tpl add" data-add="1">＋ 新增</button>';
