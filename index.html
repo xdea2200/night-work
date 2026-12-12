@@ -33,7 +33,7 @@ button{font:inherit;cursor:pointer}
 .btnrow{display:flex;gap:8px;margin-top:10px}
 .btnrow>*{flex:1}
 /* days */
-.days{display:flex;gap:6px;overflow-x:auto;padding:10px 2px 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.days{position:relative;display:flex;gap:6px;overflow-x:auto;padding:10px 2px 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
 .days::-webkit-scrollbar{display:none}
 .day{flex:0 0 54px;scroll-snap-align:center;border:1px solid var(--line);background:#fff;border-radius:14px;padding:6px 0 7px;text-align:center;position:relative}
 .day .d{font-size:18px;font-weight:700;line-height:1.2}
@@ -443,7 +443,7 @@ function renderSrc(){
   $('#srcInfo').textContent=`${S.data.year}年${S.data.month}月班表 · ${S.data.source||''}`;
 }
 function renderDays(){
-  const box=$('#days');box.innerHTML='';
+  const box=$('#days');const keepX=box.scrollLeft;box.innerHTML='';
   for(let d=1;d<=daysInMonth();d++){
     const dt=new Date(S.data.year,S.data.month-1,d),w=dt.getDay();
     const el=document.createElement('button');
@@ -453,7 +453,9 @@ function renderDays(){
     el.onclick=()=>selectDay(d);
     box.appendChild(el);
   }
-  const on=box.querySelector('.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+  const on=box.querySelector('.on');
+  if(on&&S._centerDay!==S.day){box.scrollLeft=on.offsetLeft-box.clientWidth/2+on.offsetWidth/2;S._centerDay=S.day;}
+  else box.scrollLeft=keepX;
   const wk=weekOf(S.day);
   $('#weekTag').innerHTML=wk?`<span class="weektag" style="background:${WEEK_COLOR[wk]||'#888'}">${wk}</span>`:'';
   const note=(S.data.notes||{})[S.day];
@@ -466,7 +468,20 @@ function grid68(key,cur,isMe){if(S.open68!==key)return '';
   const opts=FLOORS.filter(f=>!(isMe&&f==='收銀'));
   return `<div class="fgrid">${opts.map(f=>`<button data-f68="${f}" class="${f===cur?'on':''} ${f==='不參與'||f==='收銀'?'x':''}">${floorText(f)}</button>`).join('')}</div>`}
 function floorSel(k,cur){return `<select data-k="${k}">${['',...FLOORS].map(f=>`<option value="${f}" ${f===cur?'selected':''}>${f?floorText(f):'68樓層…'}</option>`).join('')}</select>`}
+let ANCHOR=null; // 正在操作的卡片，重畫後保持在畫面同一位置
+function cardEl(k){return k==='w'?document.querySelector('#people .person.me'):document.querySelector(`#people .person[data-i="${k}"]`)}
 function renderPeople(){
+  const y=window.scrollY,box0=$('#people');
+  const a=ANCHOR!=null?cardEl(ANCHOR):null,top0=a?a.getBoundingClientRect().top:null;
+  box0.style.minHeight=box0.offsetHeight+'px';
+  try{_renderPeople();}finally{
+    box0.style.minHeight='';
+    const a2=ANCHOR!=null?cardEl(ANCHOR):null;
+    if(a2&&top0!=null){const d=a2.getBoundingClientRect().top-top0;if(Math.abs(d)>1)window.scrollBy(0,d);}
+    else if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
+  }
+}
+function _renderPeople(){
   const p=S.plan,box=$('#people');
   const ev=eveningOf(S.day);
   if(!ev.length){box.innerHTML='<div class="empty">這天沒有晚班人員</div>';['#warn','#warn2'].forEach(id=>$(id).style.display='none');$('#wcount').innerHTML='';return;}
@@ -538,13 +553,13 @@ function refresh(replan=true){
   if(replan){const sv=loadSaved(S.day);S.plan=sv?sv.plan:autoPlan(S.day);S.manualText=sv?sv.text:null;S.caret=null;}
   renderSrc();renderDays();renderPeople();renderOut();renderToggles();renderSaved();renderTpls();
 }
-function selectDay(d){S.day=d;S.open68=null;refresh(true);}
+function selectDay(d){S.day=d;S.open68=null;ANCHOR=null;refresh(true);}
 
 /* 人員卡片互動 */
 $('#people').addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
+  const b=e.target.closest('button');if(!b)return;b.blur();
   const card=b.closest('.person'),p=S.plan;
-  const key=card.classList.contains('me')?'w':+card.dataset.i;
+  const key=card.classList.contains('me')?'w':+card.dataset.i;ANCHOR=key;
   if(b.dataset.t==='f68'){S.open68=S.open68===key?null:key;renderPeople();return;}
   if(b.dataset.f68!==undefined){
     const f=b.dataset.f68;
@@ -568,7 +583,7 @@ $('#people').addEventListener('click',e=>{
   S.manualText=null;renderPeople();renderOut();persist();
 });
 $('#people').addEventListener('change',e=>{
-  const el=e.target,p=S.plan;
+  const el=e.target,p=S.plan;{const c=el.closest('.person');if(c)ANCHOR=c.classList.contains('me')?'w':+c.dataset.i;}
   if(el.id==='writer'){S.writerPick[S.day]=el.value;S.plan=autoPlan(S.day);S.manualText=null;persist();refresh(false);return;}
   const card=el.closest('.person');
   if(card.classList.contains('me')){if(el.dataset.k==='wFloor')p.wFloor=el.value;}
