@@ -62,6 +62,13 @@ select,input[type=text],input[type=time]{font:inherit;font-size:15px;border:1px 
 .chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:13.5px;color:var(--mute)}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.chip.f68{border-color:#9fd1ca;color:#185c55;background:#f3faf9}
+.chip.f68.on{background:#185c55;border-color:#185c55;color:#fff}
+.chip.f68.none{border-style:dashed;color:var(--mute);background:#fff}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;background:#f6fbfa;border:1px solid #d8ece9;border-radius:12px;padding:8px}
+.fgrid button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 2px;font-size:13.5px;color:var(--ink)}
+.fgrid button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.fgrid button.x{color:var(--mute)}
 .grid2{display:grid;grid-template-columns:1fr 118px;gap:6px;margin-top:8px}
 .grid2 input,.grid2 select{width:100%}
 .warn{margin-top:10px;font-size:13px;color:var(--warn);background:#fff7ed;border-radius:10px;padding:8px 10px;display:none}
@@ -168,6 +175,7 @@ textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:
   <div class="fld"><span>68 開始（其他週）</span><input type="time" id="s_t68"></div>
   <div class="fld"><span>每批最多人數</span><select id="s_max"><option>2</option><option>3</option><option>4</option></select></div>
   <div class="fld"><span>時間寫法</span><select id="s_fmt"><option value="short">4:30（12小時）</option><option value="24">16:30（24小時）</option></select></div>
+  <div class="fld"><span>68樓層寫法</span><select id="s_floorFmt"><option value="main">主1+副2樓</option><option value="plain">1+2樓</option></select></div>
   <div class="fld"><span>寫訊息的人顯示為</span><select id="s_me"><option>@我</option><option>我</option></select></div>
   <div class="sec">人員（LINE名稱 / 回補區域 / 組別）</div>
   <p class="hint" style="margin-top:0">LINE名稱＝訊息裡 @ 後面的字。勾「不列入」的人不會出現在安排裡（例如店長本人）。</p>
@@ -193,7 +201,15 @@ textarea{width:100%;min-height:360px;border:1px solid var(--line);border-radius:
 /* ====================== 基本資料 ====================== */
 const LS='nightShiftPlanner.v1';
 const WD='日一二三四五六';
-const FLOORS=['1樓','3+2樓','2+3樓','2+3+1樓','2樓','3樓','1+2+3檢查','收銀','不參與'];
+const FLOORS=['1樓','1+2樓','1+3樓','2樓','2+3樓','2+1樓','3樓','3+2樓','3+1樓','1+2+3樓','1+2+3檢查','收銀','不參與'];
+const FLOOR_MIGRATE={'2+3+1樓':'1+2+3樓'};
+/* 樓層寫法：第一個數字＝主、後面＝副 */
+function floorText(f){
+  if(S.settings.floorFmt!=='main') return f;
+  const m=String(f).match(/^(\d)((?:\+\d)+)(樓)$/);
+  if(!m) return f;
+  return `主${m[1]}+副${m[2].slice(1)}${m[3]}`;
+}
 const WEEK_COLOR={'開檔週':'var(--w-open)','MQC週':'var(--w-mqc)','專案週':'var(--w-proj)','換檔週':'var(--w-swap)'};
 
 /* 12月範例（依截圖轉錄，請核對） */
@@ -236,11 +252,11 @@ const DEFAULT_PEOPLE={
   '劉雅妃':{handle:'劉雅妃',area:'1樓小倉'},
   '許家豪':{exclude:true}
 };
-const DEFAULT_SETTINGS={t1:'16:30',t2:'17:30',t3:'18:30',mqcEnd:'19:00',t68Mqc:'19:30',t68:'19:30',max:3,fmt:'short',me:'@我',header:false,note:false,people:{}};
+const DEFAULT_SETTINGS={floorFmt:'main',t1:'16:30',t2:'17:30',t3:'18:30',mqcEnd:'19:00',t68Mqc:'19:30',t68:'19:30',max:3,fmt:'short',me:'@我',header:false,note:false,people:{}};
 
 /* ====================== 狀態 ====================== */
 const $=s=>document.querySelector(s);
-let S={data:null,settings:null,day:1,plan:null,writerPick:{},saved:{},manualText:null,caret:null};
+let S={open68:null,data:null,settings:null,day:1,plan:null,writerPick:{},saved:{},manualText:null,caret:null};
 const DEFAULT_TPLS=['冰箱要補滿','定番貨要補滿','有貨一定要補上','（以上都要從4樓抓貨，不要從多點拿，除非只剩多點有貨）','多點紙架有缺回補','每一個箱子都要檢查並整理','我會檢查！','準時開始，不要拖'];
 function load(){
   let o={};try{o=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
@@ -258,7 +274,7 @@ function eveSig(d){return eveningOf(d).map(x=>x.st.name+':'+x.st.codes[d]).sort(
 function loadSaved(d){
   const sv=S.saved[dayKey(d)];if(!sv)return null;
   if(sv.sig!==eveSig(d)){delete S.saved[dayKey(d)];save();toast('班表有變動，這天已重新自動安排');return null;}
-  const p=sv.plan;p.people.forEach(x=>x._st=staffBy(x.name)||{name:x.name,dept:''});
+  const p=sv.plan;p.people.forEach(x=>{x._st=staffBy(x.name)||{name:x.name,dept:''};x.floor=FLOOR_MIGRATE[x.floor]||x.floor;});p.wFloor=FLOOR_MIGRATE[p.wFloor]||p.wFloor;
   return {plan:p,text:sv.text??null};
 }
 function persist(){
@@ -340,10 +356,10 @@ function autoPlan(d){
   f1.forEach(x=>x.floor='1樓');
   if(f1.length){const r=[...f1].sort((a,b)=>p99(a)-p99(b))[0]; if(f1.length>1) r.run99=true;}
   const rest=pool.filter(x=>!f1.includes(x)).sort((a,b)=>(grp(a._st)==='23F'?0:1)-(grp(b._st)==='23F'?0:1));
-  const seq=['3+2樓','2+3樓','2+3+1樓','2樓','3樓','1樓'];
+  const seq=['3+2樓','2+3樓','1+2+3樓','2樓','3樓','1樓'];
   rest.forEach((x,i)=>x.floor=seq[i]||'2+3樓');
   const wFloor = n>=4?'1+2+3檢查':'2+3樓';
-  return {day:d,writer,wWave,wFloor,people};
+  return {day:d,writer,wWave,wFloor,wRun99:false,people};
 }
 
 /* ====================== 產生文字 ====================== */
@@ -406,9 +422,12 @@ function buildText(p){
   const D=[];
   const fl=FLOORS.filter(f=>f!=='收銀'&&f!=='不參與');
   fl.forEach(f=>{const m=P.filter(x=>x.floor===f);if(!m.length)return;
-    let s=`${m.map(at).join(' ')} ${f}`;const r=m.find(x=>x.run99);
-    if(r&&f==='1樓') s+=`（${nick(r.name)}負責99）`; D.push(s);});
-  if(p.writer&&p.wFloor&&p.wFloor!=='不參與'&&p.wFloor!=='收銀') D.push(`${ME} ${p.wFloor}`);
+    let s=`${m.map(at).join(' ')} ${floorText(f)}`;const r=m.find(x=>x.run99);
+    if(r) s+=m.length>1?`（${nick(r.name)}負責99）`:'（負責99）'; D.push(s);});
+  const r99=P.find(x=>x.run99&&!fl.includes(x.floor));
+  if(r99) D.push(`${at(r99)} 負責99`);
+  if(p.writer&&p.wFloor&&p.wFloor!=='不參與'&&p.wFloor!=='收銀') D.push(`${ME} ${floorText(p.wFloor)}${p.wRun99?'（負責99）':''}`);
+  else if(p.writer&&p.wRun99) D.push(`${ME} 負責99`);
   if(D.length) D.unshift(`68分配（${T(t68)}準時開始）`);
 
   const blocks=[A,B,C,D].filter(b=>b.length).map(b=>b.join('\n'));
@@ -441,7 +460,12 @@ function renderDays(){
   const n=$('#dayNote');n.style.display=note?'block':'none';n.textContent=note?'📌 '+note:'';
 }
 function seg(k,cur,opts){return `<div class="seg" data-k="${k}">${opts.map(([v,t])=>`<button data-v="${v}" class="${String(cur)===String(v)?'on':''}">${t}</button>`).join('')}</div>`}
-function floorSel(k,cur){return `<select data-k="${k}">${['',...FLOORS].map(f=>`<option value="${f}" ${f===cur?'selected':''}>${f||'68樓層…'}</option>`).join('')}</select>`}
+function chip68(key,cur){const t=cur?(cur==='不參與'?'68 不參與':'68 '+floorText(cur)):'68 未分配';
+  return `<button class="chip f68 ${S.open68===key?'on':''} ${!cur||cur==='不參與'?'none':''}" data-t="f68">${t} ▾</button>`}
+function grid68(key,cur,isMe){if(S.open68!==key)return '';
+  const opts=FLOORS.filter(f=>!(isMe&&f==='收銀'));
+  return `<div class="fgrid">${opts.map(f=>`<button data-f68="${f}" class="${f===cur?'on':''} ${f==='不參與'||f==='收銀'?'x':''}">${floorText(f)}</button>`).join('')}</div>`}
+function floorSel(k,cur){return `<select data-k="${k}">${['',...FLOORS].map(f=>`<option value="${f}" ${f===cur?'selected':''}>${f?floorText(f):'68樓層…'}</option>`).join('')}</select>`}
 function renderPeople(){
   const p=S.plan,box=$('#people');
   const ev=eveningOf(S.day);
@@ -449,13 +473,13 @@ function renderPeople(){
   const cand=ev.filter(x=>x.sh.full);
   let h=`<div class="person me"><div class="ph"><b>寫訊息的人（${S.settings.me}）</b></div>
     <select id="writer" style="width:100%">${cand.map(x=>`<option ${x.st.name===p.writer?'selected':''}>${x.st.name}</option>`).join('')}<option value="" ${!p.writer?'selected':''}>（不列入訊息）</option></select>`;
-  if(p.writer) h+=`<div style="margin-top:8px">${seg('wWave',p.wWave,[[1,'第一批'],[2,'第二批'],[3,'第三批'],[0,'不吃飯']])}</div><div class="grid2" style="grid-template-columns:1fr"><select data-k="wFloor">${FLOORS.map(f=>`<option ${f===p.wFloor?'selected':''}>${f}</option>`).join('')}</select></div>`;
+  if(p.writer) h+=`<div style="margin-top:8px">${seg('wWave',p.wWave,[[1,'第一批'],[2,'第二批'],[3,'第三批'],[0,'不吃飯']])}</div><div class="chips">${chip68('w',p.wFloor)}<button class="chip ${p.wRun99?'on':''}" data-t="run99">負責99</button></div>${grid68('w',p.wFloor,true)}`;
   h+='</div>';
   p.people.forEach((x,i)=>{
     h+=`<div class="person" data-i="${i}"><div class="ph"><b>${x.name}</b><span class="code">${x.code}</span><span class="role">${x._st.dept||''}</span></div>
       ${x.full?seg('wave',x.wave,[[1,'第一批'],[2,'第二批'],[3,'第三批'],[0,'不吃飯']]):`<div class="lbl">${T(x.start)} 上班${x.brk?`，先休息${x.brk}分鐘`:''}</div>`}
-      <div class="chips"><button class="chip ${x.cash?'on':''}" data-t="cash">卡收</button><button class="chip ${x.clean?'on':''}" data-t="clean">打掃</button>${x.floor==='1樓'?`<button class="chip ${x.run99?'on':''}" data-t="run99">負責99</button>`:''}</div>
-      <div class="grid2"><input type="text" data-k="area" value="${(x.area||'').replace(/"/g,'&quot;')}" placeholder="回補區域（空白＝不寫）">${floorSel('floor',x.floor)}</div></div>`;
+      <div class="chips"><button class="chip ${x.cash?'on':''}" data-t="cash">卡收</button><button class="chip ${x.clean?'on':''}" data-t="clean">打掃</button><button class="chip ${x.run99?'on':''}" data-t="run99">負責99</button>${chip68(i,x.floor)}</div>${grid68(i,x.floor)}
+      <div class="grid2" style="grid-template-columns:1fr"><input type="text" data-k="area" value="${(x.area||'').replace(/"/g,'&quot;')}" placeholder="回補區域（空白＝不寫）"></div></div>`;
   });
   box.innerHTML=h;
   renderWarn();
@@ -483,7 +507,7 @@ function warnings(p){
   if(ch&&ch.clean) add(1,`${ch.name}要卡收又排打掃`);
   const f1=P.filter(x=>x.floor==='1樓');
   if(!f1.length&&!(p.writer&&/1/.test(p.wFloor))) add(2,'68 的 1樓沒有人');
-  if(f1.length>=2&&!f1.some(x=>x.run99)) add(1,'1樓沒有指定誰負責99');
+  if(!P.some(x=>x.run99)&&!p.wRun99) add(1,'沒有指定誰負責99');
   const nf=P.filter(x=>!x.cash&&!x.floor).map(x=>x.name);
   if(nf.length) add(1,`沒分配68樓層：${nf.join('、')}`);
   const up=P.some(x=>/[23]/.test(x.floor))||(p.writer&&/[23]/.test(p.wFloor));
@@ -514,21 +538,32 @@ function refresh(replan=true){
   if(replan){const sv=loadSaved(S.day);S.plan=sv?sv.plan:autoPlan(S.day);S.manualText=sv?sv.text:null;S.caret=null;}
   renderSrc();renderDays();renderPeople();renderOut();renderToggles();renderSaved();renderTpls();
 }
-function selectDay(d){S.day=d;refresh(true);}
+function selectDay(d){S.day=d;S.open68=null;refresh(true);}
 
 /* 人員卡片互動 */
 $('#people').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const card=b.closest('.person'),p=S.plan;
+  const key=card.classList.contains('me')?'w':+card.dataset.i;
+  if(b.dataset.t==='f68'){S.open68=S.open68===key?null:key;renderPeople();return;}
+  if(b.dataset.f68!==undefined){
+    const f=b.dataset.f68;
+    if(key==='w') p.wFloor=f;
+    else{const x=p.people[key];x.floor=f;
+      if(f==='收銀'){p.people.forEach(y=>{if(y!==x&&y.cash){y.cash=false;if(y.floor==='收銀')y.floor='';}});x.cash=true;x.clean=false;}
+      else if(x.cash)x.cash=false;}
+    S.open68=null;S.manualText=null;renderPeople();renderOut();persist();return;
+  }
   const sg=b.closest('.seg');
   if(card.classList.contains('me')){
     if(sg&&sg.dataset.k==='wWave'){p.wWave=+b.dataset.v;}
+    else if(b.dataset.t==='run99'){const v=!p.wRun99;p.people.forEach(y=>y.run99=false);p.wRun99=v;}
   }else{
     const x=p.people[+card.dataset.i];
     if(sg){x.wave=+b.dataset.v;if(!x.wave)x.clean=false;}
     else if(b.dataset.t==='cash'){const v=!x.cash;p.people.forEach(y=>{if(y.cash){y.cash=false;if(y.floor==='收銀')y.floor='';}});x.cash=v;if(v){x.floor='收銀';x.clean=false;}}
     else if(b.dataset.t==='clean'){x.clean=!x.clean;}
-    else if(b.dataset.t==='run99'){const v=!x.run99;p.people.forEach(y=>y.run99=false);x.run99=v;}
+    else if(b.dataset.t==='run99'){const v=!x.run99;p.people.forEach(y=>y.run99=false);p.wRun99=false;x.run99=v;}
   }
   S.manualText=null;renderPeople();renderOut();persist();
 });
@@ -538,7 +573,7 @@ $('#people').addEventListener('change',e=>{
   const card=el.closest('.person');
   if(card.classList.contains('me')){if(el.dataset.k==='wFloor')p.wFloor=el.value;}
   else{const x=p.people[+card.dataset.i];
-    if(el.dataset.k==='floor'){x.floor=el.value;if(el.value!=='1樓')x.run99=false;if(el.value==='收銀'){p.people.forEach(y=>{if(y!==x&&y.cash){y.cash=false;if(y.floor==='收銀')y.floor='';}});x.cash=true;}else if(x.cash)x.cash=false;}
+    if(el.dataset.k==='floor'){x.floor=el.value;if(el.value==='收銀'){p.people.forEach(y=>{if(y!==x&&y.cash){y.cash=false;if(y.floor==='收銀')y.floor='';}});x.cash=true;}else if(x.cash)x.cash=false;}
     if(el.dataset.k==='area')x.area=el.value;}
   S.manualText=null;renderPeople();renderOut();persist();
 });
@@ -600,7 +635,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{closeSheets(
 
 $('#btnSettings').onclick=()=>{
   const st=S.settings;
-  ['t1','t2','t3','mqcEnd','t68Mqc','t68','max','fmt','me'].forEach(k=>{const el=$('#s_'+k);el.value=st[k];el.onchange=()=>{st[k]=el.value;save();}});
+  ['t1','t2','t3','mqcEnd','t68Mqc','t68','max','fmt','me','floorFmt'].forEach(k=>{const el=$('#s_'+k);el.value=st[k];el.onchange=()=>{st[k]=el.value;save();}});
   const box=$('#peopleSettings');
   box.innerHTML=S.data.staff.map((s,i)=>{const p=pset(s.name),g=grp(s);return `<div class="pset" data-n="${s.name}">
     <div class="t"><b>${s.name}</b> <span class="role">${s.dept||''}</span>
