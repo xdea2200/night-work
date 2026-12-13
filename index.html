@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a1530">
+<meta name="theme-color" content="#091e42">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>晚班工作安排產生器</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -16,7 +16,7 @@
 --peach:#ffe8d4;--rose:#fde0ec;--mint:#d9f3e1;--sky:#dcecfa;--yel:#fef7d6;
 --w-open:#1aae39;--w-mqc:#0075de;--w-proj:#2a9d99;--w-swap:#dd5b00}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,"Noto Sans TC",-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:16px;line-height:1.55}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Plus Jakarta Sans","Noto Sans TC",-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:16px;line-height:1.55}
 body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;justify-content:space-between;overflow:hidden}
@@ -146,6 +146,22 @@ textarea:focus{outline:none;border:2px solid var(--acc);padding:13px}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>/* Bitbucket 風格（awesome-design-md） */
+:root{--bg:#f8f8f8;--card:#fff;--ink:#101214;--char:#292a2e;--mute:#505258;--line:#dddee1;--line2:#b7b9be;--soft:#f0f1f2;
+--navy:#091e42;--acc:#1868db;--accp:#0052cc;--acc2:#e9f2fe;--accInk:#0052cc;--warn:#b65c02;--err:#c9372c;--ok:#5b7f24;
+--peach:#fff3d6;--mint:#d3f1a7;--sky:#e9f2fe;--rose:#ffeceb;--yel:#fff3d6;--w-open:#5b7f24;--w-mqc:#1868db;--w-proj:#6e5dc6;--w-swap:#c9372c}
+.top{background:#1868db;clip-path:polygon(0 0,100% 0,100% 88%,0 100%);padding-bottom:22px}
+.top::before{background:#d3f1a7}.top::after{background:#fff;opacity:.6}
+.top h1{font-weight:700;letter-spacing:-.5px}.top p{color:#cfe1fd}.icon,.wpill{border-color:#cfe1fd}
+h2{font-weight:700}
+.person.me{background:#e9f2fe}.chip.f68{background:#d3f1a7;color:#1c2b42}.chip.f68.on{background:#1c2b42;color:#fff}
+.seg button.on{background:#1868db}.day.on{background:#091e42;border-color:#091e42}
+select,input[type=text],input[type=time]{background:#f4f5f7;border-color:#dfe1e6}
+.card,.person,.pset,.upload,textarea,.wpop,.note,.savedbar{border-radius:20px}
+.ghost,.ghost.sm,select,input[type=text],input[type=time],.day,.bbar button,.icon,.wpill,.fgrid,.toast{border-radius:9999px}
+.chip,.fgrid button,.badge,.code,.tlist .ti button,.savedbar button,.wpop .hd button{border-radius:9999px}
+.seg,.seg button,.tpl,.weektag,.wcount{border-radius:9999px}
+.ghost,.bbar button,select,input[type=text],input[type=time]{border-radius:9999px}.day{border-radius:12px}select,input[type=text],input[type=time]{border-radius:8px}</style>
 </head>
 <body>
 <header class="top">
