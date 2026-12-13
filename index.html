@@ -219,6 +219,7 @@ select,input[type=text],input[type=time]{background:#f4f5f7;border-color:#dfe1e6
   <div class="fld"><span>第一批吃飯</span><input type="time" id="s_t1"></div>
   <div class="fld"><span>第二批吃飯</span><input type="time" id="s_t2"></div>
   <div class="fld"><span>第三批吃飯（人多時）</span><input type="time" id="s_t3"></div>
+  <div class="fld"><span>MQC週：清潔完繼續MQC</span><select id="s_useMqc"><option value="0">不用（清潔完直接回補）</option><option value="1">要</option></select></div>
   <div class="fld"><span>MQC 做到</span><input type="time" id="s_mqcEnd"></div>
   <div class="fld"><span>68 開始（MQC週）</span><input type="time" id="s_t68Mqc"></div>
   <div class="fld"><span>68 開始（其他週）</span><input type="time" id="s_t68"></div>
@@ -280,7 +281,7 @@ const DEFAULT_PEOPLE={
   '劉雅妃':{handle:'劉雅妃',area:'1樓小倉'},
   '許家豪':{exclude:true}
 };
-const DEFAULT_SETTINGS={floorFmt:'main',t1:'16:30',t2:'17:30',t3:'18:30',mqcEnd:'19:00',t68Mqc:'19:30',t68:'19:30',max:3,fmt:'short',me:'@我',header:false,note:false,people:{}};
+const DEFAULT_SETTINGS={useMqc:false,floorFmt:'main',t1:'16:30',t2:'17:30',t3:'18:30',mqcEnd:'19:00',t68Mqc:'19:30',t68:'19:30',max:3,fmt:'short',me:'@我',header:false,note:false,people:{}};
 
 /* ====================== 狀態 ====================== */
 const $=s=>document.querySelector(s);
@@ -337,11 +338,11 @@ function shift(code){
   let start = n.length>=2 ? (12+ +n[0])*60+(n[1]==='5'?30:0) : (12+ +n)*60;
   return {full:false,start,brk:start<=1080?30:0,cash:/收/.test(code)};
 }
-const toMin=t=>{const [h,m]=String(t).split(':').map(Number);return h*60+(m||0)};
+const toMin=(t,def)=>{const m=String(t||'').match(/^(\d{1,2}):(\d{2})/);if(!m)return def!=null?toMin(def):0;return +m[1]*60+ +m[2]};
 function T(min){let h=Math.floor(min/60),m=min%60;if(S.settings.fmt==='short'&&h>12)h-=12;return h+':'+String(m).padStart(2,'0')}
 const daysInMonth=()=>new Date(S.data.year,S.data.month,0).getDate();
 const weekOf=d=>(S.data.weeks||{})[d]||'';
-const isMQC=d=>/MQC/i.test(weekOf(d));
+const isMQC=d=>!!S.settings.useMqc&&/MQC/i.test(weekOf(d));
 const nick=name=>name.length>=3?name.slice(-2):name;
 
 /* ====================== 自動安排 ====================== */
@@ -393,8 +394,8 @@ function autoPlan(d){
 /* ====================== 產生文字 ====================== */
 function buildText(p){
   const st=S.settings,d=p.day;
-  const w1=toMin(st.t1),w2=toMin(st.t2),w3=toMin(st.t3||'18:30'),mqcEnd=toMin(st.mqcEnd);const WT={1:w1,2:w2,3:w3};
-  const t68=toMin(isMQC(d)?st.t68Mqc:st.t68), MQC=isMQC(d);
+  const w1=toMin(st.t1,'16:30'),w2=toMin(st.t2,'17:30'),w3=toMin(st.t3,'18:30'),mqcEnd=toMin(st.mqcEnd,'19:00');const WT={1:w1,2:w2,3:w3};
+  const t68=isMQC(d)?toMin(st.t68Mqc,'19:30'):toMin(st.t68,'19:30'), MQC=isMQC(d);
   const at=x=>'@'+pset(x.name).handle, ME=st.me;
   const P=p.people, out=[];
   if(st.header){const dt=new Date(S.data.year,S.data.month-1,d);out.push(`【${S.data.month}/${d}（${WD[dt.getDay()]}）晚班工作安排】`);}
@@ -436,7 +437,7 @@ function buildText(p){
   // --- 清潔後／回補 ---
   const C=[];
   const cl=P.filter(x=>x.clean&&x.wave);
-  if(cl.length){const t=Math.min(...cl.map(cleanEnd));C.push(MQC?`${T(t)}清潔完繼續MQC到${T(mqcEnd)}`:`${T(t)}清潔完開始回補，多點紙架有缺補上`);}
+  if(cl.length){const t=Math.min(...cl.map(cleanEnd));C.push(MQC?`${T(t)}清潔完繼續MQC到${T(mqcEnd)}`:`${T(t)}清潔完開始執行以下回補安排`);}
   [2,3].forEach(k=>{const g=P.filter(x=>x.wave===k&&!x.clean&&!x.cash);
     if(MQC&&g.length&&WT[k]+60<mqcEnd) C.push(`${g.map(at).join(' ')} ${T(WT[k]+60)}吃飽繼續MQC到${T(mqcEnd)}`);});
   P.filter(x=>x.wave&&!x.cash&&x.area).forEach(x=>{
@@ -694,7 +695,8 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{closeSheets(
 
 $('#btnSettings').onclick=()=>{
   const st=S.settings;
-  ['t1','t2','t3','mqcEnd','t68Mqc','t68','max','fmt','me','floorFmt'].forEach(k=>{const el=$('#s_'+k);el.value=st[k];el.onchange=()=>{st[k]=el.value;save();}});
+  ['t1','t2','t3','mqcEnd','t68Mqc','t68','max','fmt','me','floorFmt'].forEach(k=>{const el=$('#s_'+k);el.value=st[k]||DEFAULT_SETTINGS[k];el.onchange=()=>{if(el.type==='time'&&!el.value){el.value=st[k]||DEFAULT_SETTINGS[k];return;}st[k]=el.value;save();}});
+  {const el=$('#s_useMqc');el.value=st.useMqc?'1':'0';el.onchange=()=>{st.useMqc=el.value==='1';save();};}
   const box=$('#peopleSettings');
   box.innerHTML=S.data.staff.map((s,i)=>{const p=pset(s.name),g=grp(s);return `<div class="pset" data-n="${s.name}">
     <div class="t"><b>${s.name}</b> <span class="role">${s.dept||''}</span>
