@@ -100,6 +100,9 @@ textarea:focus{outline:none;border:2px solid var(--acc);padding:13px}
 .sheet{visibility:hidden}.sheet.open{transform:none;visibility:visible}
 .sheet .sh{position:sticky;top:0;background:#fff;padding:14px 0 10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);z-index:2}
 .sheet h3{margin:0;font-size:18px;font-weight:600}
+.sheet{padding-bottom:0!important}
+.sheet .sf{position:sticky;bottom:0;z-index:2;background:#fff;margin:14px -16px 0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sheet .sf button{width:100%;border:0;border-radius:9999px;padding:14px 0;font-size:16px;font-weight:600}
 .fld{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--soft)}
 .fld span{font-size:14px}
 .pset{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
@@ -211,7 +214,7 @@ select,input[type=text],input[type=time]{background:#f4f5f7;border-color:#dfe1e6
 <div class="mask" id="mask"></div>
 
 <div class="sheet" id="shSettings">
-  <div class="sh"><h3>設定</h3><button class="ghost sm" data-close>完成</button></div>
+  <div class="sh"><h3>設定</h3></div>
   <div class="sec">時間</div>
   <div class="fld"><span>第一批吃飯</span><input type="time" id="s_t1"></div>
   <div class="fld"><span>第二批吃飯</span><input type="time" id="s_t2"></div>
@@ -232,13 +235,15 @@ select,input[type=text],input[type=time]{background:#f4f5f7;border-color:#dfe1e6
   <button class="ghost sm" id="tplReset" style="margin-top:8px">恢復預設範本</button>
   <div class="sec">資料</div>
   <button class="ghost" id="btnReset" style="width:100%;margin-top:6px">清除所有設定與班表</button>
+  <div class="sf"><button class="primary" data-close>✓ 完成</button></div>
 </div>
 
 <div class="sheet" id="shDay">
-  <div class="sh"><h3 id="dayTitle">修改當日班別</h3><button class="ghost sm" data-close>完成</button></div>
+  <div class="sh"><h3 id="dayTitle">修改當日班別</h3></div>
   <p class="hint">班別代號：X（14-23）、X4（16-23）、X55（17:30-23）、X6（18-23）、X7（19-23）、X收（晚班收銀）、O、O13、D12、休、例、年、國。</p>
   <div id="dayRows"></div>
   <datalist id="codes"><option>X</option><option>X收</option><option>X4</option><option>X55</option><option>X6</option><option>X7</option><option>O</option><option>O收</option><option>O13</option><option>D12</option><option>休</option><option>例</option><option>年</option><option>國</option></datalist>
+  <div class="sf"><button class="primary" data-close>✓ 完成</button></div>
 </div>
 
 <div class="toast" id="toast"></div>
