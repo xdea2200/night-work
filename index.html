@@ -226,7 +226,8 @@ select,input[type=text],input[type=time]{background:#f4f5f7;border-color:#dfe1e6
   <div class="fld"><span>每批最多人數</span><select id="s_max"><option>2</option><option>3</option><option>4</option></select></div>
   <div class="fld"><span>時間寫法</span><select id="s_fmt"><option value="short">4:30（12小時）</option><option value="24">16:30（24小時）</option></select></div>
   <div class="fld"><span>68樓層寫法</span><select id="s_floorFmt"><option value="main">主1+副2樓</option><option value="plain">1+2樓</option></select></div>
-  <div class="fld"><span>寫訊息的人顯示為</span><select id="s_me"><option>@我</option><option>我</option></select></div>
+  <div class="fld"><span>名字寫法</span><select id="s_nameMode"><option value="name">班表姓名（周育如、蔡秋鳳）</option><option value="line">@LINE名稱</option></select></div>
+  <div class="fld"><span>寫訊息的人顯示為（@LINE名稱時）</span><select id="s_me"><option>@我</option><option>我</option></select></div>
   <div class="sec">人員（LINE名稱 / 回補區域 / 組別）</div>
   <p class="hint" style="margin-top:0">LINE名稱＝訊息裡 @ 後面的字。勾「不列入」的人不會出現在安排裡（例如店長本人）。</p>
   <div id="peopleSettings"></div>
@@ -281,7 +282,7 @@ const DEFAULT_PEOPLE={
   '劉雅妃':{handle:'劉雅妃',area:'1樓小倉'},
   '許家豪':{exclude:true}
 };
-const DEFAULT_SETTINGS={useMqc:false,floorFmt:'main',t1:'16:30',t2:'17:30',t3:'18:30',mqcEnd:'19:00',t68Mqc:'19:30',t68:'19:30',max:3,fmt:'short',me:'@我',header:false,note:false,people:{}};
+const DEFAULT_SETTINGS={nameMode:'name',useMqc:false,floorFmt:'main',t1:'16:30',t2:'17:30',t3:'18:30',mqcEnd:'19:00',t68Mqc:'19:30',t68:'19:30',max:3,fmt:'short',me:'@我',header:false,note:false,people:{}};
 
 /* ====================== 狀態 ====================== */
 const $=s=>document.querySelector(s);
@@ -396,7 +397,8 @@ function buildText(p){
   const st=S.settings,d=p.day;
   const w1=toMin(st.t1,'16:30'),w2=toMin(st.t2,'17:30'),w3=toMin(st.t3,'18:30'),mqcEnd=toMin(st.mqcEnd,'19:00');const WT={1:w1,2:w2,3:w3};
   const t68=isMQC(d)?toMin(st.t68Mqc,'19:30'):toMin(st.t68,'19:30'), MQC=isMQC(d);
-  const at=x=>'@'+pset(x.name).handle, ME=st.me;
+  const NM=st.nameMode!=='line';
+  const at=x=>NM?x.name:'@'+pset(x.name).handle, ME=NM?'我':st.me, SEP=NM?'、':' ';
   const P=p.people, out=[];
   if(st.header){const dt=new Date(S.data.year,S.data.month-1,d);out.push(`【${S.data.month}/${d}（${WD[dt.getDay()]}）晚班工作安排】`);}
 
@@ -407,13 +409,13 @@ function buildText(p){
   const A=[],a1=waveNames(1),a2=waveNames(2),a3=waveNames(3);
   let tipped=false;
   const cleanGroup=(arr,t,late)=>{ if(!arr.length)return;
-    A.push(`${arr.map(at).join(' ')} ${T(t)}${late?`直接打掃（${T(t+30)}前結束）`:'吃飽開始打掃（30分鐘內結束）'}`);
+    A.push(`${arr.map(at).join(SEP)} ${T(t)}${late?`直接打掃（${T(t+30)}前結束）`:'吃飽開始打掃（30分鐘內結束）'}`);
     if(!tipped){A.push(...tips(arr.length));tipped=true;} };
   if(a1.length||a2.length||a3.length){
     A.push('吃飯');
-    if(a1.length){A.push(`第一批 ${T(w1)}`,a1.join(' '));cleanGroup(P.filter(x=>x.clean&&x.wave===1),w1+60);}
-    if(a2.length){A.push(`第二批 ${T(w2)}`,a2.join(' '));cleanGroup(P.filter(x=>x.clean&&x.wave===2),w2+60);}
-    if(a3.length){A.push(`第三批 ${T(w3)}`,a3.join(' '));cleanGroup(P.filter(x=>x.clean&&x.wave===3),w3+60);}
+    if(a1.length){A.push(`第一批 ${T(w1)}`,a1.join(SEP));cleanGroup(P.filter(x=>x.clean&&x.wave===1),w1+60);}
+    if(a2.length){A.push(`第二批 ${T(w2)}`,a2.join(SEP));cleanGroup(P.filter(x=>x.clean&&x.wave===2),w2+60);}
+    if(a3.length){A.push(`第三批 ${T(w3)}`,a3.join(SEP));cleanGroup(P.filter(x=>x.clean&&x.wave===3),w3+60);}
   }
   const lateClean=P.filter(x=>x.clean&&!x.wave);
   const byT={};lateClean.forEach(x=>{const t=x.start+x.brk;(byT[t]=byT[t]||[]).push(x)});
@@ -439,7 +441,7 @@ function buildText(p){
   const cl=P.filter(x=>x.clean&&x.wave);
   if(cl.length){const t=Math.min(...cl.map(cleanEnd));C.push(MQC?`${T(t)}清潔完繼續MQC到${T(mqcEnd)}`:`${T(t)}清潔完開始執行以下回補安排`);}
   [2,3].forEach(k=>{const g=P.filter(x=>x.wave===k&&!x.clean&&!x.cash);
-    if(MQC&&g.length&&WT[k]+60<mqcEnd) C.push(`${g.map(at).join(' ')} ${T(WT[k]+60)}吃飽繼續MQC到${T(mqcEnd)}`);});
+    if(MQC&&g.length&&WT[k]+60<mqcEnd) C.push(`${g.map(at).join(SEP)} ${T(WT[k]+60)}吃飽繼續MQC到${T(mqcEnd)}`);});
   P.filter(x=>x.wave&&!x.cash&&x.area).forEach(x=>{
     const s=Math.max(MQC?mqcEnd:0,x.clean?cleanEnd(x):WT[x.wave]+60);
     C.push(s<t68?`${at(x)} ${T(s)}-${T(t68)} 回補${x.area}`:`${at(x)} 回補${x.area}`);
@@ -451,7 +453,7 @@ function buildText(p){
   const D=[];
   const fl=FLOORS.filter(f=>f!=='收銀'&&f!=='不參與');
   fl.forEach(f=>{const m=P.filter(x=>x.floor===f);if(!m.length)return;
-    let s=`${m.map(at).join(' ')} ${floorText(f)}`;const r=m.find(x=>x.run99);
+    let s=`${m.map(at).join(SEP)} ${floorText(f)}`;const r=m.find(x=>x.run99);
     if(r) s+=m.length>1?`（${nick(r.name)}負責99）`:'（負責99）'; D.push(s);});
   const r99=P.find(x=>x.run99&&!fl.includes(x.floor));
   if(r99) D.push(`${at(r99)} 負責99`);
@@ -695,7 +697,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{closeSheets(
 
 $('#btnSettings').onclick=()=>{
   const st=S.settings;
-  ['t1','t2','t3','mqcEnd','t68Mqc','t68','max','fmt','me','floorFmt'].forEach(k=>{const el=$('#s_'+k);el.value=st[k]||DEFAULT_SETTINGS[k];el.onchange=()=>{if(el.type==='time'&&!el.value){el.value=st[k]||DEFAULT_SETTINGS[k];return;}st[k]=el.value;save();}});
+  ['t1','t2','t3','mqcEnd','t68Mqc','t68','max','fmt','me','floorFmt','nameMode'].forEach(k=>{const el=$('#s_'+k);el.value=st[k]||DEFAULT_SETTINGS[k];el.onchange=()=>{if(el.type==='time'&&!el.value){el.value=st[k]||DEFAULT_SETTINGS[k];return;}st[k]=el.value;save();}});
   {const el=$('#s_useMqc');el.value=st.useMqc?'1':'0';el.onchange=()=>{st.useMqc=el.value==='1';save();};}
   const box=$('#peopleSettings');
   box.innerHTML=S.data.staff.map((s,i)=>{const p=pset(s.name),g=grp(s);return `<div class="pset" data-n="${s.name}">
