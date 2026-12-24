@@ -145,6 +145,27 @@ textarea:focus{outline:none;border:2px solid var(--acc);padding:13px}
 .wpop .it:last-child{border:0}
 .wpop .e{color:var(--err)}
 .wpop .ok{color:var(--ok)}
+.msheet{position:fixed;inset:0;z-index:55;background:#fff;display:none;flex-direction:column}
+.msheet.open{display:flex}
+.msheet .mh{padding:calc(12px + env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.msheet .mh h3{margin:0;font-size:18px}
+.lockbar{padding:10px 14px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;background:#fafaf7}
+.lockbar input{flex:1;min-width:120px}
+.mwrap{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+table.mt{border-collapse:separate;border-spacing:0;font-size:13px}
+.mt th,.mt td{border-bottom:1px solid #eee;border-right:1px solid #f3f3f3;padding:6px 4px;text-align:center;white-space:nowrap;min-width:38px;background:#fff}
+.mt thead th{position:sticky;top:0;z-index:2;background:#f7f7f5;font-weight:600}
+.mt thead th.we{color:#dc2626}
+.mt .nm{position:sticky;left:0;z-index:1;text-align:left;min-width:118px;max-width:130px;white-space:normal;background:#fff;box-shadow:1px 0 0 var(--line)}
+.mt thead .nm{z-index:3;background:#f7f7f5}
+.mt .nm b{font-size:14px}
+.mt .nm small{display:block;color:var(--mute);font-size:11px;line-height:1.3}
+.mt .nm a{display:inline-block;white-space:nowrap;margin-top:3px;font-size:12px;text-decoration:none;background:var(--acc2);color:var(--acc);border-radius:99px;padding:2px 8px}
+.mt td.ev{background:#e6f3f1;color:#0f5e57;font-weight:700}
+.mt td.off{color:#b0b0b0}
+.mt .sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.mt thead th.sel{background:var(--acc);color:#fff}
+.tel{margin-left:auto;text-decoration:none;font-size:13px;background:var(--acc2);color:var(--acc);border-radius:99px;padding:3px 10px}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;transition:.2s;z-index:60;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -180,6 +201,7 @@ select,input[type=text],input[type=time]{background:#f4f5f7;border-color:#dfe1e6
       <button class="ghost" id="btnSample">使用內建班表</button>
       <button class="ghost" id="btnEditDay">✏️ 修改當日班別</button>
     </div>
+    <button class="ghost" id="btnMonth" style="width:100%;margin-top:8px">📅 月班表／電話</button>
     <p class="hint">支援 .xlsx / .xls / .xlsm / .csv（原本的班表檔）。會自動抓「姓名、部門、每日班別、週別（開檔/MQC/專案/換檔週）、每日事項」。班表照片沒辦法準確辨識，請上傳 Excel 檔。</p>
   </section>
 
@@ -240,6 +262,11 @@ select,input[type=text],input[type=time]{background:#f4f5f7;border-color:#dfe1e6
   <div class="sf"><button class="primary" data-close>✓ 完成</button></div>
 </div>
 
+<div class="msheet" id="shMonth">
+  <div class="mh"><h3 id="mTitle">月班表</h3><button class="ghost sm" id="mClose">✓ 關閉</button></div>
+  <div class="lockbar" id="lockbar"></div>
+  <div class="mwrap" id="mwrap"></div>
+</div>
 <div class="sheet" id="shDay">
   <div class="sh"><h3 id="dayTitle">修改當日班別</h3></div>
   <p class="hint">班別代號：X（14-23）、X4（16-23）、X55（17:30-23）、X6（18-23）、X7（19-23）、X收（晚班收銀）、O、O13、D12、休、例、年、國。</p>
@@ -521,7 +548,7 @@ function _renderPeople(){
   if(p.writer) h+=`<div style="margin-top:8px">${seg('wWave',p.wWave,[[1,'第一批'],[2,'第二批'],[3,'第三批'],[0,'不吃飯']])}</div><div class="chips">${chip68('w',p.wFloor)}<button class="chip ${p.wRun99?'on':''}" data-t="run99">負責99</button></div>${grid68('w',p.wFloor,true)}`;
   h+='</div>';
   p.people.forEach((x,i)=>{
-    h+=`<div class="person" data-i="${i}"><div class="ph"><b>${x.name}</b><span class="code">${x.code}</span><span class="role">${x._st.dept||''}</span></div>
+    h+=`<div class="person" data-i="${i}"><div class="ph"><b>${x.name}</b><span class="code">${x.code}</span><span class="role">${x._st.dept||''}</span>${telLink(x.name)}</div>
       ${x.full?seg('wave',x.wave,[[1,'第一批'],[2,'第二批'],[3,'第三批'],[0,'不吃飯']]):`<div class="lbl">${T(x.start)} 上班${x.brk?`，先休息${x.brk}分鐘`:''}</div>`}
       <div class="chips"><button class="chip ${x.cash?'on':''}" data-t="cash">卡收</button><button class="chip ${x.clean?'on':''}" data-t="clean">打掃</button><button class="chip ${x.run99?'on':''}" data-t="run99">負責99</button>${chip68(i,x.floor)}</div>${grid68(i,x.floor)}
       <div class="grid2" style="grid-template-columns:1fr"><input type="text" data-k="area" value="${(x.area||'').replace(/"/g,'&quot;')}" placeholder="回補區域（空白＝不寫）"></div></div>`;
@@ -812,9 +839,65 @@ $('#file').onchange=e=>{
 };
 
 /* ====================== 啟動 ====================== */
+/* ====================== 加密資料（電話／代號／年假到期） ====================== */
+const SECRET={"v": "2612-1224", "it": 250000, "salt": "6Unt5j4SPTxVZfT8uvpakg==", "iv": "OiZF6r/4fRyc0BsN", "ct": "Fj5oXEMOwd1w0sAUfTQhRmY7JHe4G/P50WHUl49lzLPi+AC8lSdamPkYu25t9h11unVlPhByQ3XHbp3BI6d6SAf9fWnSf2g/5DcdYlRpi/2LE0wx43YeOQZhddV4YK45FPnOMTiJdJFJ4WhiOd2S2VA/x5L1J0aJp8iUabB1nl6WQznI0VuJlXR1qJm6PSJw30OSIzLL9GNRogmDQ5WucTmW6K+T9o62C4tuoVUlyFJ16UDz1sLiAYrq12HWZOz0EEcAxf2iT2tswoRBKGTG7SdXBdXGJdYIkFtwRMB32XKOdlhwhSeMb4SddWt7IpoU3fh2d2KYxxRJlZnJZor/SaSMvuiatG7ADkLOa9Qx6Fqv2DR15WODPdPKFaryqTZOEQ31nnc2g6RzxGaHvW/WokVK1d14n7IHWLgb/Lc/QKEAGeQHmXR4gHYOK91sFn0mak3IE3gby9oa6kwAjT9kDOUTdRvWVFbMheuCUtNPxH3k4LwDjhoA/BeQGSLxQdemWZ9Qoiml3Cvrqz9aOzIibD0X5xhGZQrvb8ggtdOmXlcwZDAngof3DeVeA0UmzBEP2OCe75EcukQaUgsoNTONQJHQh+8b09+DookOhuobjvS6RYfrureb7Me+KDSy6sFTHaWp8cCIXxqABavM+3nhvncLkoeDWKZE3yTge+MD0w0v9qXGpxyQakIiKioPFONC1dFJ8+OVKqR3aWKerapIm3UUvHuM3UMFBKGjaIfGq/cmAS0Noh7cdDRQO5tn5FN57k/pN1NqCjXmfK8bK380n2XmzpRWEMKlmfrkGDId587pAzPe9APlnjKZaznPEiloC3L20t1ymOSeVLYnydVSkTrio6s4RqmUpcaeo4YE5SsPlKAewfHQFvW/UTt7fUR+7Cdack7cO14henonrPIcWrmh04/asHrZMlCrEMEIGS5QWyKoAcjSVdXYB7iW+XOKtFLgMDWS47oAvavTWiO9TAWv8R6ZsmOAo1lkdmbQ0y3JfAX7eR+A19IwMnECVXBZsVO51AZvcqBy+N1TwGYPDbUHHQ7xudLywcvKg+NB5Z6d/NHoZtU+SkNck7vuBHesK2UxrAyE9gtz6zPxqu4oP4o/ijXo7sqOAf1Jv9rJVvuywXbUD+LakD3hm/C7h5gOZFoHKeCy6FpI70mznlwdmCZHnlc/smTlQQq+Pjn1Fr7kTiY45Nl0BIqJ7onfnJmF4nHBuB0nGiHq1Wzr75oKwET4deweGb/fsrQbKxF4lugTiQ+3YRugmb+jsqtLjLVDND/15hHmXC+wkZg1nRqJGTpAvj1isB7hlTEJSxGWlVW7U/4Tzni/XaVRaCWxBqrZtFXMwG9wesU3LuzM+8p4t5PvhLkNX4h2CK/v1z5QsBXxBAF7HCnNZmXf/rSI0sHI1Y2RKH+v4ehF13PWTRUp5VWnstqQlFHrnjSINAf7KQEYyG10xDOpZS9GSMd7FLwKkw/aN2gTMW8uhIqR7JdNZA=="};
+const SK='nightShiftPlanner.key';
+let SEC=null; // 解鎖後的資料 {姓名:{phone,code,leave}}
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ub64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
+async function deriveKey(pw){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(SECRET.salt),iterations:SECRET.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt']);
+}
+async function decryptWith(key){
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(SECRET.iv)},key,b64(SECRET.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function unlock(pw,remember){
+  try{const key=await deriveKey(pw);SEC=await decryptWith(key);
+    if(remember){try{localStorage.setItem(SK,JSON.stringify({v:SECRET.v,salt:SECRET.salt,k:ub64(await crypto.subtle.exportKey('raw',key))}))}catch(e){}}
+    return true;}catch(e){SEC=null;return false;}
+}
+async function autoUnlock(){
+  try{const o=JSON.parse(localStorage.getItem(SK)||'null');if(!o||o.salt!==SECRET.salt)return;
+    const key=await crypto.subtle.importKey('raw',b64(o.k),{name:'AES-GCM'},false,['decrypt']);
+    SEC=await decryptWith(key);}catch(e){SEC=null;}
+}
+function lockNow(){SEC=null;try{localStorage.removeItem(SK)}catch(e){};renderMonth();renderPeople();toast('已上鎖');}
+function telLink(name){const p=SEC&&SEC[name]&&SEC[name].phone;return p?`<a class="tel" href="tel:${p.replace(/[^0-9+]/g,'')}">📞 ${p}</a>`:''}
+function renderLockbar(){
+  const el=$('#lockbar');
+  if(SEC){el.innerHTML=`<span>🔓 已解鎖：顯示電話、代號、年假到期</span><button class="ghost sm" id="btnLock" style="margin-left:auto">上鎖</button>`;$('#btnLock').onclick=lockNow;}
+  else{el.innerHTML=`<span>🔒 電話等資料已加密</span><input type="password" id="pwIn" placeholder="輸入密碼" autocomplete="current-password"><button class="ghost sm" id="btnUnlock">解鎖</button>`;
+    const go=async()=>{const pw=$('#pwIn').value;if(!pw)return;$('#btnUnlock').textContent='解鎖中…';
+      if(await unlock(pw,true)){toast('🔓 已解鎖');renderMonth();renderPeople();}else{$('#btnUnlock').textContent='解鎖';toast('密碼錯誤');}};
+    $('#btnUnlock').onclick=go;$('#pwIn').onkeydown=e=>{if(e.key==='Enter')go()};}
+}
+function renderMonth(){
+  if(!$('#shMonth').classList.contains('open'))return;
+  renderLockbar();
+  const n=daysInMonth();$('#mTitle').textContent=`${S.data.month}月班表`;
+  let h='<table class="mt"><thead><tr><th class="nm">姓名</th>';
+  for(let d=1;d<=n;d++){const w=new Date(S.data.year,S.data.month-1,d).getDay();h+=`<th data-d="${d}" class="${w===0||w===6?'we':''} ${d===S.day?'sel':''}">${d}<br><span style="font-weight:400;font-size:11px">${WD[w]}</span></th>`;}
+  h+='</tr></thead><tbody>';
+  S.data.staff.forEach(st=>{
+    const sc=SEC&&SEC[st.name];
+    h+=`<tr><td class="nm"><b>${st.name}</b><small>${st.dept||''}</small>${sc?`<small>${sc.code?'代號 '+sc.code:''}${sc.leave?'<br>年假到期 '+sc.leave:''}</small>${sc.phone?`<a href="tel:${sc.phone.replace(/[^0-9+]/g,'')}">📞 ${sc.phone}</a>`:''}`:''}</td>`;
+    for(let d=1;d<=n;d++){const c=st.codes[d]||'';const ev=shift(c);const off=/[休例年國喪]/.test(c);
+      h+=`<td class="${ev?'ev':off?'off':''} ${d===S.day?'sel':''}">${c||'·'}</td>`;}
+    h+='</tr>';});
+  h+='</tbody></table>';
+  const w=$('#mwrap'),sl=w.scrollLeft,st=w.scrollTop;w.innerHTML=h;
+  if(!S._mScrolled){const th=w.querySelector('thead th.sel');if(th)w.scrollLeft=th.offsetLeft-120;S._mScrolled=true;}else{w.scrollLeft=sl;w.scrollTop=st;}
+  w.querySelectorAll('thead th[data-d]').forEach(th=>th.onclick=()=>{selectDay(+th.dataset.d);renderMonth();});
+}
+$('#btnMonth').onclick=()=>{S._mScrolled=false;$('#shMonth').classList.add('open');document.body.style.overflow='hidden';renderMonth();};
+$('#mClose').onclick=()=>{$('#shMonth').classList.remove('open');document.body.style.overflow='';};
+
 load();
 (function(){const now=new Date();S.day=(now.getMonth()+1===S.data.month&&now.getFullYear()===S.data.year)?now.getDate():1;})();
 refresh(true);
+autoUnlock().then(()=>{if(SEC){renderPeople();renderMonth();}});
 </script>
 </body>
 </html>
