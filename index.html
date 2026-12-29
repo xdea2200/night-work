@@ -248,6 +248,7 @@ select,input[type=text],input[type=time]{background:#f4f5f7;border-color:#dfe1e6
   <div class="fld"><span>每批最多人數</span><select id="s_max"><option>2</option><option>3</option><option>4</option></select></div>
   <div class="fld"><span>時間寫法</span><select id="s_fmt"><option value="short">4:30（12小時）</option><option value="24">16:30（24小時）</option></select></div>
   <div class="fld"><span>68樓層寫法</span><select id="s_floorFmt"><option value="main">主1+副2樓</option><option value="plain">1+2樓</option></select></div>
+  <div class="fld"><span>我是誰（寫訊息的人）</span><select id="s_myName"></select></div>
   <div class="fld"><span>名字寫法</span><select id="s_nameMode"><option value="name">班表姓名（周育如、蔡秋鳳）</option><option value="line">@LINE名稱</option></select></div>
   <div class="fld"><span>寫訊息的人顯示為（@LINE名稱時）</span><select id="s_me"><option>@我</option><option>我</option></select></div>
   <div class="sec">人員（LINE名稱 / 回補區域 / 組別）</div>
@@ -306,9 +307,9 @@ const DEFAULT_PEOPLE={
   '丁苡珍':{handle:'丁珍珍 (丁苡珍',area:'多點、洗臉巾、落地衛生紙'},
   '楊志凱':{handle:'YungJK (楊志凱',area:'衛生棉'},
   '劉雅妃':{handle:'劉雅妃',area:'1樓小倉'},
-  '許家豪':{exclude:true}
+  '許家豪':{}
 };
-const DEFAULT_SETTINGS={nameMode:'name',useMqc:false,floorFmt:'main',t1:'16:30',t2:'17:30',t3:'18:30',mqcEnd:'19:00',t68Mqc:'19:30',t68:'19:30',max:3,fmt:'short',me:'@我',header:false,note:false,people:{}};
+const DEFAULT_SETTINGS={myName:'許家豪',nameMode:'name',useMqc:false,floorFmt:'main',t1:'16:30',t2:'17:30',t3:'18:30',mqcEnd:'19:00',t68Mqc:'19:30',t68:'19:30',max:3,fmt:'short',me:'@我',header:false,note:false,people:{}};
 
 /* ====================== 狀態 ====================== */
 const $=s=>document.querySelector(s);
@@ -380,7 +381,11 @@ function autoPlan(d){
   const ev=eveningOf(d), max=+S.settings.max||3;
   const mgrs=ev.filter(x=>isMgr(x.st)&&x.sh.full);
   let writer=S.writerPick[d];
-  if(writer===undefined||(writer&&!ev.some(x=>x.st.name===writer))) writer=mgrs[0]?mgrs[0].st.name:'';
+  const myN=S.settings.myName||'';
+  if(writer===undefined||(writer&&!ev.some(x=>x.st.name===writer))){
+    const meOn=ev.find(x=>x.st.name===myN);
+    writer=meOn?myN:(mgrs[0]?mgrs[0].st.name:'');
+  }
   const people=ev.filter(x=>x.st.name!==writer).map(x=>({
     name:x.st.name,code:x.st.codes[d],full:x.sh.full,start:x.sh.start,brk:x.sh.brk,
     wave:0,cash:false,clean:false,area:pset(x.st.name).area,floor:'',run99:false,_st:x.st,_c:x.sh.cash}));
@@ -542,7 +547,7 @@ function _renderPeople(){
   const p=S.plan,box=$('#people');
   const ev=eveningOf(S.day);
   if(!ev.length){box.innerHTML='<div class="empty">這天沒有晚班人員</div>';$('#wcount').innerHTML='';renderWarnPill([]);return;}
-  const cand=ev.filter(x=>x.sh.full);
+  const cand=ev.filter(x=>x.sh.full||x.st.name===S.settings.myName);
   let h=`<div class="person me"><div class="ph"><b>寫訊息的人（${S.settings.me}）</b></div>
     <select id="writer" style="width:100%">${cand.map(x=>`<option ${x.st.name===p.writer?'selected':''}>${x.st.name}</option>`).join('')}<option value="" ${!p.writer?'selected':''}>（不列入訊息）</option></select>`;
   if(p.writer) h+=`<div style="margin-top:8px">${seg('wWave',p.wWave,[[1,'第一批'],[2,'第二批'],[3,'第三批'],[0,'不吃飯']])}</div><div class="chips">${chip68('w',p.wFloor)}<button class="chip ${p.wRun99?'on':''}" data-t="run99">負責99</button></div>${grid68('w',p.wFloor,true)}`;
@@ -724,6 +729,8 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{closeSheets(
 $('#btnSettings').onclick=()=>{
   const st=S.settings;
   ['t1','t2','t3','mqcEnd','t68Mqc','t68','max','fmt','me','floorFmt','nameMode'].forEach(k=>{const el=$('#s_'+k);el.value=st[k]||DEFAULT_SETTINGS[k];el.onchange=()=>{if(el.type==='time'&&!el.value){el.value=st[k]||DEFAULT_SETTINGS[k];return;}st[k]=el.value;save();}});
+  {const el=$('#s_myName');el.innerHTML='<option value="">（自動：當晚的店副理）</option>'+S.data.staff.map(x=>`<option ${x.name===st.myName?'selected':''}>${x.name}</option>`).join('');
+   el.onchange=()=>{st.myName=el.value;S.writerPick={};Object.keys(S.saved).forEach(k=>delete S.saved[k]);save();};}
   {const el=$('#s_useMqc');el.value=st.useMqc?'1':'0';el.onchange=()=>{st.useMqc=el.value==='1';save();};}
   const box=$('#peopleSettings');
   box.innerHTML=S.data.staff.map((s,i)=>{const p=pset(s.name),g=grp(s);return `<div class="pset" data-n="${s.name}">
